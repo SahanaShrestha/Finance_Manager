@@ -1,0 +1,120 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TxType {
+  income
+  expense
+}
+
+enum Frequency {
+  daily
+  weekly
+  monthly
+  yearly
+}
+
+model Category {
+  id        Int      @id @default(autoincrement())
+  name      String
+  color     String   @default("#6366f1")
+  type      TxType
+  isDefault Boolean  @default(false) @map("is_default")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  transactions Transaction[]
+  budgets      Budget[]
+  recurring    RecurringTransaction[]
+
+  @@unique([name, type])
+  @@map("categories")
+}
+
+model Transaction {
+  id          Int      @id @default(autoincrement())
+  amount      Decimal  @db.Decimal(12, 2)
+  type        TxType
+  categoryId  Int      @map("category_id")
+  date        DateTime @db.Date
+  notes       String?
+  isRecurring Boolean  @default(false) @map("is_recurring")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  category Category @relation(fields: [categoryId], references: [id])
+
+  @@index([date])
+  @@index([categoryId])
+  @@map("transactions")
+}
+
+model Budget {
+  id         Int      @id @default(autoincrement())
+  categoryId Int      @map("category_id")
+  amount     Decimal  @db.Decimal(12, 2)
+  month      Int
+  year       Int
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([categoryId, month, year])
+  @@map("budgets")
+}
+
+model SavingsGoal {
+  id           Int      @id @default(autoincrement())
+  name         String
+  targetAmount Decimal  @map("target_amount") @db.Decimal(12, 2)
+  savedAmount  Decimal  @default(0) @map("saved_amount") @db.Decimal(12, 2)
+  deadline     DateTime @db.Date
+  completed    Boolean  @default(false)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  contributions GoalContribution[]
+
+  @@map("savings_goals")
+}
+
+model GoalContribution {
+  id     Int      @id @default(autoincrement())
+  goalId Int      @map("goal_id")
+  amount Decimal  @db.Decimal(12, 2)
+  date   DateTime @default(now()) @db.Date
+  notes  String?
+
+  goal SavingsGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@map("goal_contributions")
+}
+
+model RecurringTransaction {
+  id          Int       @id @default(autoincrement())
+  amount      Decimal   @db.Decimal(12, 2)
+  type        TxType
+  categoryId  Int       @map("category_id")
+  frequency   Frequency
+  nextDueDate DateTime  @map("next_due_date") @db.Date
+  notes       String?
+  active      Boolean   @default(true)
+
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@map("recurring_transactions")
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@map("users")
+}
