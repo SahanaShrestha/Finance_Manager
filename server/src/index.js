@@ -13,6 +13,8 @@ import { startRecurringJob } from './jobs/recurring.js';
 import authRouter, { requireAuth } from './auth.js';
 
 const app = express();
+// Behind Render's proxy, trust it so req.ip is the real visitor (needed for the login rate limit).
+if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY));
 app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5173' }));
 app.use(express.json());
 
